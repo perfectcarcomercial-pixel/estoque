@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Estoque PerfectCar</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); width: 100%; max-width: 950px; }
+        h2 { color: #004085; border-bottom: 3px solid #004085; padding-bottom: 10px; }
+        .form-group { display: flex; gap: 10px; margin-bottom: 20px; background: #e9ecef; padding: 15px; border-radius: 8px; }
+        input { padding: 12px; border: 1px solid #ced4da; border-radius: 6px; flex: 1; }
+        .btn-add { background: #004085; color: white; border: none; padding: 10px 25px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; border-bottom: 1px solid #dee2e6; text-align: center; }
+        th { background: #343a40; color: white; }
+        .btn-ajuste { padding: 5px 12px; margin: 0 3px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-inc { background: #d4edda; color: #155724; }
+        .btn-dec { background: #f8d7da; color: #721c24; }
+        .status-tag { padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; }
+        .repocao { background: #dc3545; color: white; }
+        .ok { background: #28a745; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚗 Estoque PerfectCar</h2>
+    
+    <div class="form-group">
+        <input type="text" id="produto" placeholder="Nome do Produto / Peça">
+        <input type="number" id="qtdEntrada" placeholder="Qtd Entrada">
+        <button class="btn-add" onclick="processarProduto()">Cadastrar Peça</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Produto / Peça</th>
+                <th>Entradas</th>
+                <th>Saídas</th>
+                <th>Saldo Atual</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody id="listaEstoque"></tbody>
+    </table>
+</div>
+
+<script>
+    // Inicialização segura do estoque
+    let estoque = [];
+    try {
+        const dados = localStorage.getItem('estoque_perfectcar');
+        estoque = dados ? JSON.parse(dados) : [];
+    } catch (e) {
+        console.error("Erro ao carregar dados:", e);
+        estoque = [];
+    }
+
+    window.onload = renderizarTabela;
+
+    function processarProduto() {
+        try {
+            const inputNome = document.getElementById('produto');
+            const inputQtd = document.getElementById('qtdEntrada');
+            
+            const nome = inputNome.value.trim().toUpperCase();
+            const entrada = parseInt(inputQtd.value) || 0;
+
+            if (nome === "") {
+                alert("Por favor, digite o nome da peça.");
+                return;
+            }
+
+            const index = estoque.findIndex(item => item.nome === nome);
+
+            if (index > -1) {
+                estoque[index].entrada += entrada;
+            } else {
+                estoque.push({ nome: nome, entrada: entrada, saida: 0 });
+            }
+
+            salvarERenderizar();
+            
+            // Limpa campos
+            inputNome.value = "";
+            inputQtd.value = "";
+            inputNome.focus();
+        } catch (err) {
+            alert("Erro ao adicionar: " + err.message);
+        }
+    }
+
+    function ajustar(index, tipo, valor) {
+        if (tipo === 'entrada') {
+            estoque[index].entrada += valor;
+            if (estoque[index].entrada < 0) estoque[index].entrada = 0;
+        } else {
+            estoque[index].saida += valor;
+            if (estoque[index].saida < 0) estoque[index].saida = 0;
+        }
+        salvarERenderizar();
+    }
+
+    function excluir(index) {
+        if (confirm("Remover este item?")) {
+            estoque.splice(index, 1);
+            salvarERenderizar();
+        }
+    }
+
+    function salvarERenderizar() {
+        localStorage.setItem('estoque_perfectcar', JSON.stringify(estoque));
+        renderizarTabela();
+    }
+
+    function renderizarTabela() {
+        const corpo = document.getElementById('listaEstoque');
+        corpo.innerHTML = "";
+
+        estoque.forEach((item, index) => {
+            const saldo = item.entrada - item.saida;
+            const statusClass = saldo < 3 ? "repocao" : "ok";
+            const statusText = saldo < 3 ? "BAIXO" : "OK";
+
+            const linha = document.createElement('tr');
+            linha.innerHTML = `
+                <td style="text-align: left;"><strong>${item.nome}</strong></td>
+                <td>
+                    <button class="btn-ajuste btn-dec" onclick="ajustar(${index}, 'entrada', -1)">-</button>
+                    ${item.entrada}
+                    <button class="btn-ajuste btn-inc" onclick="ajustar(${index}, 'entrada', 1)">+</button>
+                </td>
+                <td>
+                    <button class="btn-ajuste btn-dec" onclick="ajustar(${index}, 'saida', -1)">-</button>
+                    ${item.saida}
+                    <button class="btn-ajuste btn-inc" onclick="ajustar(${index}, 'saida', 1)">+</button>
+                </td>
+                <td><strong>${saldo}</strong></td>
+                <td><span class="status-tag ${statusClass}">${statusText}</span></td>
+                <td><button onclick="excluir(${index})" style="cursor:pointer; border:none; background:none;">🗑️</button></td>
+            `;
+            corpo.appendChild(linha);
+        });
+    }
+</script>
+</body>
+</html>
